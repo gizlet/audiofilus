@@ -1,0 +1,81 @@
+id = "io.gizlet.audiofilus"
+name = "Audiofilus"
+version = "0.26.1.1"
+kind = "app"
+category = "app"
+subcategories = ["media"]
+description = "Pixel-art music player by Juan Villacorta that keeps playing while you game. Play local FLAC, MP3, Opus, AAC, chiptune, radio, podcasts, and Subsonic or Jellyfin libraries with native Gizlet OS background audio."
+color = "#1A192C"
+license = "MIT"
+runtime = 1
+background = ["audio"]
+icon = "store/icon.png"
+cover = "store/cover.png"
+pattern = "store/pattern.png"
+screenshots = [
+  "store/player.png",
+  "store/cassette.png",
+  "store/screens.png",
+  "store/eq.png",
+  "store/tracker.png",
+]
+
+[descriptions]
+zh-CN = "像素风掌机音乐播放器（原作者 Juan Villacorta），支持边玩游戏边后台放歌。播放本地 FLAC、MP3、Opus、AAC、芯片音乐、网络电台、播客与 Subsonic/Jellyfin 曲库，原生接入质子 OS 后台播放与正在播放控制。"
+
+[links]
+website = "https://github.com/juanvillacortac/audiofilus"
+
+[about]
+en = "store/about.en.md"
+zh-CN = "store/about.zh-CN.md"
+
+[[controls]]
+button = "dpad"
+action = "Navigate menus, library, and equalizer"
+actions = { zh-CN = "浏览菜单、曲库与均衡器" }
+
+[[controls]]
+button = "a"
+action = "Confirm, or play/pause on Now Playing"
+actions = { zh-CN = "确认，或在播放页暂停/继续" }
+
+[[controls]]
+button = "b"
+action = "Go back"
+actions = { zh-CN = "返回上一级" }
+
+[[controls]]
+button = "x"
+action = "Toggle shuffle or select folder"
+actions = { zh-CN = "切换随机播放或选择文件夹" }
+
+[[controls]]
+button = "y"
+action = "Play/pause, or toggle lyrics on Now Playing"
+actions = { zh-CN = "暂停/继续，或在播放页开关歌词" }
+
+[[controls]]
+button = "l"
+action = "Previous track (L2: seek back)"
+actions = { zh-CN = "上一曲（L2 快退）" }
+
+[[controls]]
+button = "r"
+action = "Next track (R2: seek forward)"
+actions = { zh-CN = "下一曲（R2 快进）" }
+
+[[controls]]
+button = "start"
+action = "Open context menu (More)"
+actions = { zh-CN = "打开更多操作菜单" }
+
+[[controls]]
+button = "select"
+action = "Switch screens (Player, Library, Radio, Visuals, Settings)"
+actions = { zh-CN = "切换页面（播放、曲库、电台、可视化、设置）" }
+
+[[packages]]
+target = "aarch64-unknown-linux-gnu"
+tier = "lite"
+entry = "bin/launch"
