@@ -16,11 +16,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -144,6 +146,7 @@ func (s *supervisor) run(uiArgs []string) int {
 	}
 	if err := s.waitForDaemon(10 * time.Second); err != nil {
 		log.Printf("daemon not ready: %v", err)
+		s.logDaemonTail()
 		s.shutdownAll()
 		return 1
 	}
@@ -230,6 +233,27 @@ func (s *supervisor) waitForDaemon(timeout time.Duration) error {
 		}
 	}
 	return errors.New("timed out waiting for audiofilus daemon socket")
+}
+
+func (s *supervisor) logDaemonTail() {
+	logPath := filepath.Join(s.saveDir, "data", "audiofilus.log")
+	f, err := os.Open(logPath)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	const maxBytes = 2048
+	if info, err := f.Stat(); err == nil && info.Size() > maxBytes {
+		_, _ = f.Seek(-maxBytes, io.SeekEnd)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxBytes))
+	if err != nil {
+		return
+	}
+	tail := strings.TrimSpace(string(data))
+	if tail != "" {
+		log.Printf("daemon log (%s):\n%s", logPath, tail)
+	}
 }
 
 // superviseDaemon respawns the Audiofilus daemon when it restarts itself (for
@@ -329,6 +353,7 @@ func (s *supervisor) startUI(uiArgs []string) error {
 		if !inBG && !shuttingDown {
 			code := 0
 			if err != nil {
+				log.Printf("ui exited: %v", err)
 				var exitErr *exec.ExitError
 				if errors.As(err, &exitErr) && exitErr.ExitCode() >= 0 {
 					code = exitErr.ExitCode()

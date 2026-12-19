@@ -158,8 +158,8 @@ func mapGizletLang(gizletLang string) string {
 //
 // Key defaults for Gizlet OS:
 //   - audio_output = "builtin": keeps Audiofilus on ALSA "default", which routes
-//     through Gizlet OS's /run/gizlet-asound.conf (dmix mixing, headphones,
-//     Bluetooth A2DP, USB DAC, and Cast).
+//     through Gizlet OS's system-wide PipeWire (or legacy dmix) for headphones,
+//     Bluetooth A2DP, USB DAC, and Cast.
 //   - sleep.governor = "keep": unprivileged apps cannot write sysfs governors.
 //   - ui.sleep_after_seconds = 0: Gizlet OS handles screen-off playback via its
 //     system playing lease instead of duplicate pseudo-sleep.

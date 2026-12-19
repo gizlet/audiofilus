@@ -13,7 +13,7 @@ This repository is the **Gizlet OS packaging distribution** for **[Audiofilus](h
 ## What this wrapper adds for Gizlet OS
 
 - **Native Gizlet OS Background Audio (`background = ["audio"]`)**: Bridges Audiofilus's local control socket to Gizlet OS's `/run/gizlet/app.sock` so **FN → Go Home and Keep Playing**, the Home dock's **Now Playing** page, Bluetooth AVRCP controls, headphone-unplug pause, and automatic audio route switching (speaker, headphones, Bluetooth, USB DAC, Cast) work natively without patching upstream code.
-- **Runtime 1 Integration**: Launches upstream `bin/audiofilus` against Gizlet OS Runtime 1 (`libSDL2-2.0.so.0` KMS/DRM + EGL + OpenGL ES 3.0 + ALSA `dmix`) while bundling pinned ARM64 optional decoders (`libmpg123`, `libopusfile`, `libxmp`, `libfdk-aac`, `libgme`, `libvgmshim`, `libavshim`) under `lib/`.
+- **Runtime 1 Integration**: Launches upstream `bin/audiofilus` against Gizlet OS Runtime 1 (`bin/gizlet-run`, `libSDL2-2.0.so.0` KMS/DRM + EGL + OpenGL ES 3.0 + PipeWire/ALSA) while bundling pinned ARM64 optional decoders (`libmpg123`, `libopusfile`, `libxmp`, `libfdk-aac`, `libgme`, `libvgmshim`, `libavshim`) under `lib/`.
 - **Non-root Portable Storage & Input**: Directs `AUDIOFILUS_HOME` to `$GIZLET_SAVE_DIR`, seeds Gizlet-friendly first-run defaults (`audio_output = "builtin"`, profile language), and resolves controller bindings via `gizlet input resolve --sh` into `SDL_GAMECONTROLLERCONFIG` (honoring `GIZLET_SWAP_AB`).
 - **Store-Managed Updates**: Compiles upstream with its default `version="dev"` so the in-app GitHub self-updater stays disabled on read-only Gizlet Store installations.
 

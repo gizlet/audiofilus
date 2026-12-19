@@ -100,6 +100,40 @@ func TestSeedConfig(t *testing.T) {
 	}
 }
 
+func envSliceToMap(envList []string) map[string]string {
+	envMap := make(map[string]string, len(envList))
+	for _, kv := range envList {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			envMap[k] = v
+		}
+	}
+	return envMap
+}
+
+func TestFindRuntime1FromEnv(t *testing.T) {
+	rt1 := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(rt1, "lib"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rt1, "lib", "ld-linux-aarch64.so.1"), []byte("loader"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "rt1-link")
+	if err := os.Symlink(rt1, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIZLET_RUNTIME_1", link)
+
+	got := findRuntime1()
+	want, err := filepath.EvalSymlinks(rt1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != want {
+		t.Fatalf("findRuntime1() = %q, want %q", got, want)
+	}
+}
+
 func TestRuntime1CommandAndEnv(t *testing.T) {
 	rt1 := t.TempDir()
 	appDir := t.TempDir()
@@ -110,22 +144,54 @@ func TestRuntime1CommandAndEnv(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(appDir, "lib"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	binPath := filepath.Join(appDir, "bin", "audiofilus")
 
-	exe, argv := runtime1Command(rt1, appDir, filepath.Join(appDir, "bin", "audiofilus"), "daemon")
+	// Empty runtime1 runs binary directly.
+	exe, argv := runtime1Command("", appDir, binPath, "daemon")
+	if exe != binPath || len(argv) != 1 || argv[0] != "daemon" {
+		t.Fatalf("direct launch = (%q, %v)", exe, argv)
+	}
+
+	// Without bin/gizlet-run, falls back to ld-linux-aarch64.so.1 with Runtime 1 lib first.
+	exe, argv = runtime1Command(rt1, appDir, binPath, "daemon")
 	if exe != filepath.Join(rt1, "lib", "ld-linux-aarch64.so.1") {
 		t.Fatalf("unexpected loader: %s", exe)
 	}
-	if len(argv) != 4 || argv[0] != "--library-path" || argv[1] != filepath.Join(appDir, "lib")+":"+filepath.Join(rt1, "lib") || argv[3] != "daemon" {
+	wantLibPath := filepath.Join(rt1, "lib") + ":" + filepath.Join(appDir, "lib")
+	if len(argv) != 4 || argv[0] != "--library-path" || argv[1] != wantLibPath || argv[2] != binPath || argv[3] != "daemon" {
 		t.Fatalf("unexpected argv: %v", argv)
 	}
 
-	envList := buildChildEnv([]string{"PATH=/usr/bin", "AUDIOFILUS_LAUNCHER=1"}, rt1, appDir, saveDir, "/tmp/a.sock", "sdl-cfg")
-	envMap := map[string]string{}
-	for _, kv := range envList {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			envMap[k] = v
-		}
+	// Pre-v0.24.2 bin/gizlet-run (no lib/locale) does not forward LD_LIBRARY_PATH,
+	// so keep using ld-linux-aarch64.so.1 when <appDir>/lib exists.
+	if err := os.MkdirAll(filepath.Join(rt1, "bin"), 0o755); err != nil {
+		t.Fatal(err)
 	}
+	gizletRun := filepath.Join(rt1, "bin", "gizlet-run")
+	if err := os.WriteFile(gizletRun, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	exe, argv = runtime1Command(rt1, appDir, binPath, "daemon")
+	if exe != filepath.Join(rt1, "lib", "ld-linux-aarch64.so.1") {
+		t.Fatalf("pre-v0.24.2 gizlet-run should fall back to loader when appDir/lib exists, got %s", exe)
+	}
+	// Without appDir/lib, even pre-v0.24.2 gizlet-run can be used directly.
+	emptyAppDir := t.TempDir()
+	exe, argv = runtime1Command(rt1, emptyAppDir, binPath, "daemon")
+	if exe != gizletRun || len(argv) != 2 || argv[0] != binPath || argv[1] != "daemon" {
+		t.Fatalf("gizlet-run without appDir/lib = (%q, %v)", exe, argv)
+	}
+
+	// v0.24.2+ Runtime 1 (bin/gizlet-run + lib/locale) delegates to bin/gizlet-run.
+	if err := os.MkdirAll(filepath.Join(rt1, "lib", "locale"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	exe, argv = runtime1Command(rt1, appDir, binPath, "daemon")
+	if exe != gizletRun || len(argv) != 2 || argv[0] != binPath || argv[1] != "daemon" {
+		t.Fatalf("v0.24.2+ gizlet-run = (%q, %v)", exe, argv)
+	}
+
+	envMap := envSliceToMap(buildChildEnv([]string{"PATH=/usr/bin", "AUDIOFILUS_LAUNCHER=1"}, rt1, appDir, saveDir, "/tmp/a.sock", "sdl-cfg"))
 	if envMap["AUDIOFILUS_HOME"] != saveDir {
 		t.Errorf("AUDIOFILUS_HOME = %q", envMap["AUDIOFILUS_HOME"])
 	}
@@ -135,11 +201,47 @@ func TestRuntime1CommandAndEnv(t *testing.T) {
 	if _, hasLauncher := envMap["AUDIOFILUS_LAUNCHER"]; hasLauncher {
 		t.Errorf("AUDIOFILUS_LAUNCHER should be removed")
 	}
+	if envMap["ALSA_CONFIG_DIR"] != filepath.Join(rt1, "share", "alsa") {
+		t.Errorf("ALSA_CONFIG_DIR = %q", envMap["ALSA_CONFIG_DIR"])
+	}
 	if envMap["ALSA_CONFIG_PATH"] != filepath.Join(rt1, "share", "alsa", "alsa.conf") {
 		t.Errorf("ALSA_CONFIG_PATH = %q", envMap["ALSA_CONFIG_PATH"])
 	}
+	if envMap["SPA_PLUGIN_DIR"] != filepath.Join(rt1, "lib", "spa-0.2") {
+		t.Errorf("SPA_PLUGIN_DIR = %q", envMap["SPA_PLUGIN_DIR"])
+	}
+	if envMap["PIPEWIRE_MODULE_DIR"] != filepath.Join(rt1, "lib", "pipewire-0.3") {
+		t.Errorf("PIPEWIRE_MODULE_DIR = %q", envMap["PIPEWIRE_MODULE_DIR"])
+	}
+	if envMap["PIPEWIRE_CONFIG_DIR"] != filepath.Join(rt1, "share", "pipewire") {
+		t.Errorf("PIPEWIRE_CONFIG_DIR = %q", envMap["PIPEWIRE_CONFIG_DIR"])
+	}
+	if envMap["PIPEWIRE_RUNTIME_DIR"] != "/run/pipewire" {
+		t.Errorf("PIPEWIRE_RUNTIME_DIR = %q", envMap["PIPEWIRE_RUNTIME_DIR"])
+	}
+	if envMap["LOCPATH"] != filepath.Join(rt1, "lib", "locale") {
+		t.Errorf("LOCPATH = %q", envMap["LOCPATH"])
+	}
+	if envMap["LANG"] != "C.UTF-8" {
+		t.Errorf("LANG = %q", envMap["LANG"])
+	}
+	if envMap["LD_LIBRARY_PATH"] != filepath.Join(appDir, "lib") {
+		t.Errorf("LD_LIBRARY_PATH = %q", envMap["LD_LIBRARY_PATH"])
+	}
 	if envMap["SDL_GAMECONTROLLERCONFIG"] != "sdl-cfg" {
 		t.Errorf("SDL_GAMECONTROLLERCONFIG = %q", envMap["SDL_GAMECONTROLLERCONFIG"])
+	}
+
+	// Preserve caller PIPEWIRE_RUNTIME_DIR and LANG overrides when already set.
+	overrideMap := envSliceToMap(buildChildEnv([]string{
+		"PIPEWIRE_RUNTIME_DIR=/tmp/custom-pw",
+		"LANG=zh_CN.UTF-8",
+	}, rt1, appDir, saveDir, "/tmp/a.sock", "sdl-cfg"))
+	if overrideMap["PIPEWIRE_RUNTIME_DIR"] != "/tmp/custom-pw" {
+		t.Errorf("PIPEWIRE_RUNTIME_DIR override = %q", overrideMap["PIPEWIRE_RUNTIME_DIR"])
+	}
+	if overrideMap["LANG"] != "zh_CN.UTF-8" {
+		t.Errorf("LANG override = %q", overrideMap["LANG"])
 	}
 }
 
