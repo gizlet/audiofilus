@@ -10,26 +10,27 @@ import (
 	"strings"
 )
 
-// r36sPositions maps gizlet/device-input physical positions to R36S evdev button
-// indices in SDL2 numbering (matching gizlet/runtime-pm mod_GizletOS.txt).
-var r36sPositions = map[string]string{
+// xbox360Positions maps gizlet/device-input physical positions to Gizlet OS's
+// canonical Xbox 360 virtual gamepad (`Microsoft X-Box 360 pad`, 045e:028e
+// v0x0110) real Linux xpad SDL2 tokens (west=b2 [BTN_NORTH/BTN_X], north=b3 [BTN_WEST/BTN_Y]).
+var xbox360Positions = map[string]string{
 	"south":          "b0",
 	"east":           "b1",
-	"north":          "b2",
-	"west":           "b3",
+	"west":           "b2",
+	"north":          "b3",
 	"left_shoulder":  "b4",
 	"right_shoulder": "b5",
-	"left_trigger":   "b6",
-	"right_trigger":  "b7",
-	"back":           "b8",
-	"start":          "b9",
-	"guide":          "b10",
-	"left_stick":     "b11",
-	"right_stick":    "b12",
-	"dpad_up":        "b13",
-	"dpad_down":      "b14",
-	"dpad_left":      "b15",
-	"dpad_right":     "b16",
+	"left_trigger":   "a2",
+	"right_trigger":  "a5",
+	"back":           "b6",
+	"start":          "b7",
+	"guide":          "b8",
+	"left_stick":     "b9",
+	"right_stick":    "b10",
+	"dpad_up":        "h0.1",
+	"dpad_down":      "h0.4",
+	"dpad_left":      "h0.8",
+	"dpad_right":     "h0.2",
 }
 
 type sdlBindingSpec struct {
@@ -82,9 +83,10 @@ func resolveSDLControllerConfig(swapABEnv, existing string) string {
 	return line
 }
 
-// buildSDLControllerConfig parses `gizlet input resolve --sh` output into an
-// SDL_GAMECONTROLLERCONFIG mapping string. When resolvedSh is empty, it falls
-// back to the default R36S layout with optional A/B swap.
+// buildSDLControllerConfig parses `gizlet input resolve --sh` output into
+// SDL_GAMECONTROLLERCONFIG entries for Gizlet OS's canonical Xbox 360 virtual
+// gamepad (`Microsoft X-Box 360 pad`, 045e:028e v0x0110) covering both SDL2
+// 2.24+ CRC16 and zero-CRC GUIDs.
 func buildSDLControllerConfig(resolvedSh string, fallbackSwapAB bool) string {
 	cfg := map[string]string{}
 	for _, rawLine := range strings.Split(resolvedSh, "\n") {
@@ -94,8 +96,7 @@ func buildSDLControllerConfig(resolvedSh string, fallbackSwapAB bool) string {
 		}
 	}
 
-	var b strings.Builder
-	b.WriteString("19000000010000008811000088010000,r36s_Gamepad,")
+	var body strings.Builder
 	emitted := map[string]bool{}
 	for _, spec := range sdlBindingOrder {
 		raw, has := cfg[spec.gizKey]
@@ -114,19 +115,21 @@ func buildSDLControllerConfig(resolvedSh string, fallbackSwapAB bool) string {
 			continue
 		}
 		for _, pos := range strings.Split(raw, ",") {
-			if btn, ok := r36sPositions[pos]; ok {
+			if btn, ok := xbox360Positions[pos]; ok {
 				entry := spec.sdl + ":" + btn
 				if !emitted[entry] {
 					emitted[entry] = true
-					b.WriteString(entry)
-					b.WriteByte(',')
+					body.WriteString(entry)
+					body.WriteByte(',')
 				}
 				break
 			}
 		}
 	}
-	b.WriteString("guide:b10,leftx:a0,lefty:a1,rightx:a2,righty:a3,platform:Linux,")
-	return b.String()
+	body.WriteString("guide:b8,leftx:a0,lefty:a1,rightx:a3,righty:a4,platform:Linux,")
+	tail := body.String()
+	return "030081b85e0400008e02000010010000,Microsoft X-Box 360 pad," + tail + "\n" +
+		"030000005e0400008e02000010010000,Microsoft X-Box 360 pad," + tail
 }
 
 // mapGizletLang converts a Gizlet OS BCP-47 language tag (GIZLET_LANG) into

@@ -1,6 +1,6 @@
 id = "io.gizlet.audiofilus"
 name = "Audiofilus"
-version = "0.26.1.2"
+version = "0.26.1.3"
 kind = "app"
 category = "app"
 subcategories = ["media"]
