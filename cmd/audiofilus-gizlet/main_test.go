@@ -15,15 +15,21 @@ import (
 
 func TestBuildSDLControllerConfig(t *testing.T) {
 	def := buildSDLControllerConfig("", false)
-	if !strings.Contains(def, "19000000010000008811000088010000,r36s_Gamepad,") {
-		t.Fatalf("missing r36s GUID: %s", def)
+	if !strings.Contains(def, "030081b85e0400008e02000010010000,Microsoft X-Box 360 pad,") {
+		t.Fatalf("missing canonical Xbox 360 CRC16 GUID: %s", def)
 	}
-	if !strings.Contains(def, "a:b1,b:b0,x:b2,y:b3,") {
+	if !strings.Contains(def, "030000005e0400008e02000010010000,Microsoft X-Box 360 pad,") {
+		t.Fatalf("missing canonical Xbox 360 zero-CRC GUID: %s", def)
+	}
+	if strings.Contains(def, "r36s_Gamepad") {
+		t.Fatalf("unexpected legacy r36s_Gamepad in config: %s", def)
+	}
+	if !strings.Contains(def, "a:b1,b:b0,x:b3,y:b2,") {
 		t.Fatalf("unexpected default face buttons: %s", def)
 	}
 
 	swapped := buildSDLControllerConfig("", true)
-	if !strings.Contains(swapped, "a:b0,b:b1,x:b2,y:b3,") {
+	if !strings.Contains(swapped, "a:b0,b:b1,x:b3,y:b2,") {
 		t.Fatalf("expected swapped A/B: %s", swapped)
 	}
 
@@ -36,7 +42,7 @@ func TestBuildSDLControllerConfig(t *testing.T) {
 		"GIZLET_GAMEPAD_Y=north",
 	}, "\n")
 	custom := buildSDLControllerConfig(resolved, false)
-	if !strings.Contains(custom, "a:b0,b:b1,x:b3,y:b2,") {
+	if !strings.Contains(custom, "a:b0,b:b1,x:b2,y:b3,") {
 		t.Fatalf("unexpected resolved mapping: %s", custom)
 	}
 }
